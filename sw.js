@@ -11,7 +11,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'family-tree-v42';
+var CACHE = 'family-tree-v43';
 // The shell we want available offline. Same-origin, no cache-buster here.
 var SHELL = [
   './',
@@ -24,7 +24,11 @@ var SHELL = [
   './cloud.js',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
+  './icon-apple-180.png',
+  './favicon-32.png'
 ];
 
 // Normalise a request URL to a stable cache key: same-origin only, query

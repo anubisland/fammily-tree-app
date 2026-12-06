@@ -263,6 +263,37 @@
     display:flex; align-items:center; justify-content:center; padding:20px;
   }
   #authGate.hidden{display:none;}
+  #authGate.checking .auth-card{display:none;}
+  #authGate:not(.checking) .auth-splash{display:none;}
+  .auth-splash{
+    background:var(--card); border-radius:20px; box-shadow:var(--shadow); padding:32px 24px;
+    max-width:340px; width:100%; border:1px solid var(--paper-deep); text-align:center;
+  }
+  .auth-splash .glyph{
+    font-size:44px; margin-bottom:10px; display:inline-block;
+    animation:ftSplashPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes ftSplashPulse{
+    0%,100%{transform:scale(1); opacity:1;}
+    50%{transform:scale(1.07); opacity:.82;}
+  }
+  .auth-splash h2{font-size:21px; margin-bottom:8px; color:var(--emerald);}
+  .auth-splash-msg{
+    font-size:13px; color:var(--ink-soft); display:flex; align-items:center;
+    justify-content:center; gap:8px; margin-top:4px;
+  }
+  .auth-spinner{
+    width:14px; height:14px; border-radius:50%;
+    border:2px solid var(--paper-deep); border-top-color:var(--emerald);
+    display:inline-block; animation:ftSpin .8s linear infinite; flex-shrink:0;
+  }
+  @keyframes ftSpin{to{transform:rotate(360deg);}}
+  .auth-splash.has-err .auth-spinner{display:none;}
+  .auth-splash-actions{margin-top:16px; display:flex; flex-direction:column; gap:8px;}
+  .auth-link-btn{
+    background:transparent; border:none; color:var(--emerald); font-size:12.5px;
+    font-weight:600; cursor:pointer; padding:6px 8px; text-decoration:underline;
+  }
   .auth-card{
     background:var(--card); border-radius:20px; box-shadow:var(--shadow); padding:26px 22px;
     max-width:360px; width:100%; border:1px solid var(--paper-deep); text-align:center;

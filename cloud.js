@@ -5,8 +5,8 @@
   } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
   import {
     getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-    doc, getDoc, setDoc, onSnapshot, serverTimestamp,
-    collection, addDoc, getDocs, query, orderBy, limit, deleteDoc, updateDoc, writeBatch
+    doc, getDoc, getDocFromCache, setDoc, onSnapshot, serverTimestamp,
+    collection, addDoc, getDocs, getDocsFromCache, query, orderBy, limit, deleteDoc, updateDoc, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
   import { makePhotoApi } from "./photos.js";
 
@@ -56,6 +56,13 @@
   function toast(msg){ if(window.__ftToast) window.__ftToast(msg); }
 
   var authGate = document.getElementById('authGate');
+  var authSplash = document.getElementById('authSplash');
+  var authSplashTitle = document.getElementById('authSplashTitle');
+  var authSplashMsg = document.getElementById('authSplashMsg');
+  var authSplashErr = document.getElementById('authSplashErr');
+  var authSplashActions = document.getElementById('authSplashActions');
+  var authRetryBtn = document.getElementById('authRetryBtn');
+  var authSwitchAccountBtn = document.getElementById('authSwitchAccountBtn');
   /* The banner cloud/sync button was removed (its account + sync actions live in
      Settings now). Keep a null-safe stand-in so the many cloudBtn.* references
      below don't need touching and never crash if the element is absent. */
@@ -64,9 +71,83 @@
   var authLoading = document.getElementById('authLoading');
   var authSubmitBtn = document.getElementById('authSubmitBtn');
 
+  if(authSplashTitle) authSplashTitle.textContent = t('appName');
+  if(authSplashMsg) authSplashMsg.textContent = t('authSplashOpening');
+  if(authRetryBtn) authRetryBtn.textContent = t('authRetryBtn');
+  if(authSwitchAccountBtn) authSwitchAccountBtn.textContent = t('authSwitchAccount');
+
   function showErr(msg){ authErr.textContent = msg; authErr.classList.add('show'); }
   function clearErr(){ authErr.classList.remove('show'); authErr.textContent=''; }
   function setLoading(on){ authLoading.classList.toggle('show', on); authSubmitBtn.disabled = on; }
+  function showSplashLoading(){
+    if(authGate) authGate.classList.add('checking');
+    if(authSplash) authSplash.classList.remove('has-err');
+    if(authSplashMsg) authSplashMsg.textContent = t('authSplashOpening');
+    if(authSplashErr){ authSplashErr.textContent = ''; authSplashErr.classList.remove('show'); }
+    if(authSplashActions) authSplashActions.style.display = 'none';
+  }
+  function showSplashError(msg){
+    if(authGate){ authGate.classList.remove('hidden'); authGate.classList.add('checking'); }
+    if(authSplash) authSplash.classList.add('has-err');
+    if(authSplashErr){ authSplashErr.textContent = msg; authSplashErr.classList.add('show'); }
+    if(authSplashActions) authSplashActions.style.display = 'flex';
+    if(authSwitchAccountBtn) authSwitchAccountBtn.style.display = 'inline-block';
+  }
+  function showLoginForm(){
+    if(authGate){ authGate.classList.remove('checking'); authGate.classList.remove('hidden'); }
+  }
+  function hideAuthGate(){
+    if(authGate){ authGate.classList.add('hidden'); authGate.classList.remove('checking'); }
+  }
+
+  // Race a Firestore read against a timeout so flaky mobile networks never hang
+  // forever on "checking...". Falls back to Firestore's persistentLocalCache if
+  // the server is unreachable or slow.
+  function withTimeout(promise, ms){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var timer = setTimeout(function(){
+        if(!done){ done = true; reject({ code: 'deadline-exceeded', message: 'timeout' }); }
+      }, ms);
+      promise.then(function(v){
+        if(!done){ done = true; clearTimeout(timer); resolve(v); }
+      }, function(e){
+        if(!done){ done = true; clearTimeout(timer); reject(e); }
+      });
+    });
+  }
+  function isTransientNetErr(err){
+    var c = err && err.code;
+    return c === 'deadline-exceeded' || c === 'unavailable';
+  }
+  async function getDocResilient(ref, ms){
+    try{
+      var snap = await withTimeout(getDoc(ref), ms || 8000);
+      return { snap: snap, fromCache: false };
+    }catch(err){
+      if(isTransientNetErr(err)){
+        try{
+          var cached = await getDocFromCache(ref);
+          if(cached && cached.exists()) return { snap: cached, fromCache: true };
+        }catch(_){}
+      }
+      throw err;
+    }
+  }
+  async function getDocsResilient(q, ms){
+    try{
+      var snap = await withTimeout(getDocs(q), ms || 8000);
+      return { snap: snap, fromCache: false };
+    }catch(err){
+      if(isTransientNetErr(err)){
+        try{
+          var cached = await getDocsFromCache(q);
+          if(cached && !cached.empty) return { snap: cached, fromCache: true };
+        }catch(_){}
+      }
+      throw err;
+    }
+  }
 
   /* Reveal the tab shell once auth succeeds (join flow, create flow, or an
      already-signed-in reload); hide it again when auth is lost. */
@@ -194,7 +275,7 @@
         currentRole = invRole;
         window.__ftSetEditable(invRole !== 'viewer');
         subscribeTree(currentTreeId);
-        authGate.classList.add('hidden');
+        hideAuthGate();
         cloudBtn.style.display = 'flex'; cloudBtn.title = (auth.currentUser && auth.currentUser.email) || ''; document.getElementById('momentsOpenBtn').style.display = 'flex';
         showAppShell();
         setLoading(false);
@@ -219,7 +300,7 @@
         currentRole = 'owner';
         window.__ftSetEditable(true);
         subscribeTree(currentTreeId);
-        authGate.classList.add('hidden');
+        hideAuthGate();
         cloudBtn.style.display = 'flex'; cloudBtn.title = (auth.currentUser && auth.currentUser.email) || ''; document.getElementById('momentsOpenBtn').style.display = 'flex';
         showAppShell();
         setLoading(false);
@@ -240,27 +321,25 @@
     }
   };
 
-  onAuthStateChanged(auth, async function(user){
-    if(manualAuthFlow) return; // the signup/join flow above is handling this itself
-    if(!user){
-      currentUid = null; currentTreeId = null; currentRole = null;
-      if(unsubTree){ unsubTree(); unsubTree = null; }
-      cloudBtn.style.display = 'none';
-      document.getElementById('momentsOpenBtn').style.display = 'none';
-      document.getElementById('momentsScreen').classList.remove('open');
-      if(unsubMoments){ unsubMoments(); unsubMoments = null; }
-      authGate.classList.remove('hidden');
-      hideAppShell();
-      setLoading(false);
-      return;
-    }
+  var sessionLoadSeq = 0;
+
+  async function loadSignedInSession(user){
+    if(!user) return;
+    var seq = ++sessionLoadSeq;
     currentUid = user.uid;
-    setLoading(true);
+    var isSplashMode = authGate && authGate.classList.contains('checking') && !authGate.classList.contains('hidden');
+    if(isSplashMode) showSplashLoading();
+    else if(authGate && !authGate.classList.contains('hidden')) setLoading(true);
     try{
-      var userSnap = await getDoc(doc(db, 'users', user.uid));
+      var pair = await Promise.all([
+        getDocResilient(doc(db, 'users', user.uid), 8000),
+        getDocsResilient(collection(db, 'users', user.uid, 'memberships'), 8000)
+      ]);
+      if(seq !== sessionLoadSeq) return;
+      var userSnap = pair[0].snap;
+      var memSnap = pair[1].snap;
       var userData = userSnap.exists() ? userSnap.data() : {};
       // Load the membership index (the user's trees).
-      var memSnap = await getDocs(collection(db, 'users', user.uid, 'memberships'));
       currentMemberships = [];
       memSnap.forEach(function(d){ currentMemberships.push(Object.assign({ treeId: d.id }, d.data())); });
       var memIds = currentMemberships.map(function(m){ return m.treeId; });
@@ -269,8 +348,13 @@
       // no memberships. Seed one from their member doc so nothing breaks.
       var seedId = window.ftMembership.needsLegacySeed(userData, memIds);
       if(seedId){
-        var legacyMember = await getDoc(doc(db, 'trees', seedId, 'members', user.uid));
-        var legacyTree = await getDoc(doc(db, 'trees', seedId));
+        var legPair = await Promise.all([
+          getDocResilient(doc(db, 'trees', seedId, 'members', user.uid), 8000),
+          getDocResilient(doc(db, 'trees', seedId), 8000)
+        ]);
+        if(seq !== sessionLoadSeq) return;
+        var legacyMember = legPair[0].snap;
+        var legacyTree = legPair[1].snap;
         var seedRole = legacyMember.exists() ? (legacyMember.data().role || 'viewer') : 'viewer';
         var seedFam = legacyTree.exists() ? (legacyTree.data().familyName || { ar:'', en:'' }) : { ar:'', en:'' };
         await writeMembership(seedId, seedRole, seedFam);
@@ -283,15 +367,19 @@
       var activeId = window.ftMembership.resolveActiveTree(userData, memIds);
       if(!activeId){
         setLoading(false);
+        showLoginForm();
         showErr(t('authErrNoFamily'));
         return;
       }
       currentTreeId = activeId;
-      var memberSnap = await getDoc(doc(db, 'trees', currentTreeId, 'members', user.uid));
+      var memberRes = await getDocResilient(doc(db, 'trees', currentTreeId, 'members', user.uid), 8000);
+      if(seq !== sessionLoadSeq) return;
+      var memberSnap = memberRes.snap;
       if(!memberSnap.exists()){
         // No membership => no access. Never fall through to a default role;
         // that was finding 3.1 (an absent member doc granted 'editor').
         setLoading(false);
+        showLoginForm();
         showErr(t('errNoMembership'));
         await signOut(auth).catch(function(){});
         return;
@@ -300,7 +388,7 @@
       window.__ftSetEditable(currentRole !== 'viewer');
       if(window.__ftSetActiveTree) window.__ftSetActiveTree(currentTreeId);   // per-tree local store (Task 7)
       subscribeTree(currentTreeId);
-      authGate.classList.add('hidden');
+      hideAuthGate();
       cloudBtn.style.display = 'flex'; cloudBtn.title = (auth.currentUser && auth.currentUser.email) || ''; document.getElementById('momentsOpenBtn').style.display = 'flex';
       showAppShell();
       setLoading(false);
@@ -317,9 +405,44 @@
         }
       })();
     }catch(err){
+      if(seq !== sessionLoadSeq) return;
       setLoading(false);
-      showErr(t('authErrLoadAccount') + (err.message||err.code));
+      var msg = (err && err.code) ? friendlyAuthError(err.code) : (t('authErrLoadAccount') + (err && err.message ? err.message : ''));
+      if(isSplashMode) showSplashError(msg);
+      else showErr(msg);
     }
+  }
+
+  if(authRetryBtn){
+    authRetryBtn.onclick = function(){
+      if(auth.currentUser) loadSignedInSession(auth.currentUser);
+      else location.reload();
+    };
+  }
+  if(authSwitchAccountBtn){
+    authSwitchAccountBtn.onclick = async function(){
+      await signOut(auth).catch(function(){});
+      showLoginForm();
+    };
+  }
+
+  onAuthStateChanged(auth, async function(user){
+    window.__ftCloudReady = true;
+    if(manualAuthFlow) return; // the signup/join flow above is handling this itself
+    if(!user){
+      sessionLoadSeq++;
+      currentUid = null; currentTreeId = null; currentRole = null;
+      if(unsubTree){ unsubTree(); unsubTree = null; }
+      cloudBtn.style.display = 'none';
+      document.getElementById('momentsOpenBtn').style.display = 'none';
+      document.getElementById('momentsScreen').classList.remove('open');
+      if(unsubMoments){ unsubMoments(); unsubMoments = null; }
+      showLoginForm();
+      hideAppShell();
+      setLoading(false);
+      return;
+    }
+    loadSignedInSession(user);
   });
 
   // Self-written index entry so the "my families" sheet can list this tree.

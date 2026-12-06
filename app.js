@@ -313,6 +313,10 @@
     authErrNeedEmailPass:{ar:'يرجى إدخال البريد وكلمة المرور', en:'Please enter your email and password'},
     authErrNoFamily:{ar:'تعذّر العثور على عائلة مرتبطة بحسابك. تواصل مع الدعم.', en:'Could not find a family linked to your account. Contact support.'},
     authErrLoadAccount:{ar:'تعذّر تحميل بيانات الحساب: ', en:'Could not load account data: '},
+    authSplashOpening:{ar:'جارِ فتح الشجرة…', en:'Opening your tree…'},
+    authRetryBtn:{ar:'إعادة المحاولة', en:'Try again'},
+    authSwitchAccount:{ar:'تسجيل الدخول بحساب آخر', en:'Sign in with another account'},
+    authBootTimeout:{ar:'استغرق الاتصال وقتًا أطول من المعتاد — تحقّق من الإنترنت وأعد المحاولة', en:'Connection is taking longer than usual — check your internet and try again'},
     // activity log + action labels
     activityTitle:{ar:'📋 سجل النشاط', en:'📋 Activity log'},
     activityEmpty:{ar:'لا يوجد نشاط اليوم.', en:'No activity today.'},
@@ -2075,7 +2079,7 @@
 
   function showStats(){
     if(!window.ftStats){ toast(t('comingSoon')); return; }
-    var s = window.ftStats(state.people || {}, new Date());
+    var s = window.ftStats(state.people || {}, new Date(), state.rootId);
     var body;
     if(!s.total){
       body = '<div class="context">'+t('statsEmpty')+'</div>';

@@ -17,6 +17,10 @@
     if(!passed) a--;
     return a < 0 ? null : a;
   }
+  function birthKey(birth){
+    var b = parse(birth);
+    return b ? (b.y * 10000 + (b.m + 1) * 100 + b.d) : null;
+  }
   // depth = number of ancestors above a person (root = 0), cycle-guarded.
   function depth(id, people, memo){
     if(memo[id] !== undefined) return memo[id];
@@ -26,14 +30,50 @@
     memo[id] = d;
     return d;
   }
+  // Patrilineal (family-surname) lineage check, cycle-guarded:
+  // - The root carries the family surname.
+  // - Any child (son or daughter) of a male patrilineal member carries the surname.
+  // - In-law spouses (parentId == null, id !== rootId) and children of daughters
+  //   (parent.gender === 'f') carry another family's surname and are excluded.
+  function isPatrilineal(id, people, rootId, memo){
+    if(memo[id] !== undefined) return memo[id];
+    memo[id] = false; // cycle guard
+    var p = people[id];
+    if(!p) return false;
+    if(rootId){
+      if(id === rootId){ memo[id] = true; return true; }
+      if(!p.parentId || !people[p.parentId]) return false;
+      var par = people[p.parentId];
+      if(par.gender === 'f') return false;
+      memo[id] = isPatrilineal(p.parentId, people, rootId, memo);
+      return memo[id];
+    }
+    // Fallback when rootId is omitted (legacy callers/tests):
+    if(!p.parentId || !people[p.parentId]){
+      var sps = p.spouseIds || [];
+      for(var i = 0; i < sps.length; i++){
+        var sp = people[sps[i]];
+        if(!sp) continue;
+        if(sp.parentId && people[sp.parentId]) return false;
+        if(p.gender === 'f' && sp.gender !== 'f') return false;
+      }
+      memo[id] = true;
+      return true;
+    }
+    var par2 = people[p.parentId];
+    if(par2.gender === 'f') return false;
+    memo[id] = isPatrilineal(p.parentId, people, rootId, memo);
+    return memo[id];
+  }
 
-  function ftStats(people, today){
+  function ftStats(people, today, rootId){
     people = people || {};
     today = today || new Date();
     var ids = Object.keys(people);
     var males = 0, females = 0, living = 0, deceased = 0, withBirthDate = 0, withPhoto = 0;
     var childCount = {}, cities = {}, ages = [];
-    var oldest = null, youngest = null;
+    var oldest = null, youngest = null, oldestKey = null, youngestKey = null;
+    var patMemo = {};
 
     ids.forEach(function(id){
       var pid = people[id].parentId;
@@ -55,8 +95,11 @@
         var a = ageOf(p.birthDate, today);
         if(a != null){
           ages.push(a);
-          if(!oldest || a > oldest.age) oldest = { id: id, age: a };
-          if(!youngest || a < youngest.age) youngest = { id: id, age: a };
+          if(isPatrilineal(id, people, rootId, patMemo)){
+            var bk = birthKey(p.birthDate);
+            if(!oldest || bk < oldestKey){ oldest = { id: id, age: a }; oldestKey = bk; }
+            if(!youngest || bk > youngestKey){ youngest = { id: id, age: a }; youngestKey = bk; }
+          }
         }
       }
     });

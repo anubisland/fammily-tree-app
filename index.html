@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=17">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Lora:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=66">
 </head>
 <body>
 
@@ -25,7 +25,21 @@
     <span id="linkedViewLabel"></span>
   </div>
 
-  <div id="authGate">
+  <div id="authGate" class="checking">
+    <div class="auth-splash" id="authSplash">
+      <div class="glyph">🌳</div>
+      <h2 id="authSplashTitle">شجرة العائلة</h2>
+      <div class="auth-splash-msg">
+        <span class="auth-spinner" aria-hidden="true"></span>
+        <span id="authSplashMsg">جارِ فتح الشجرة…</span>
+      </div>
+      <div id="authSplashErr" class="auth-error" style="margin-top:12px;"></div>
+      <div class="auth-splash-actions" id="authSplashActions" style="display:none;">
+        <button type="button" class="primary-btn" id="authRetryBtn">إعادة المحاولة</button>
+        <button type="button" class="auth-link-btn" id="authSwitchAccountBtn">تسجيل الدخول بحساب آخر</button>
+      </div>
+    </div>
+
     <div class="auth-card">
       <div class="glyph">🌳</div>
       <h2 id="authTitle">شجرة العائلة</h2>
@@ -196,20 +210,35 @@
         document.body.appendChild(s);
       });
     }
-    add('kinship.js')
-      .then(function(){ return add('translit.js'); })
-      .then(function(){ return add('occasions.js'); })
-      .then(function(){ return add('stats.js'); })
-      .then(function(){ return add('places.js'); })
-      .then(function(){ return add('completeness.js'); })
-      .then(function(){ return add('duplicates.js'); })
-      .then(function(){ return add('timeline.js'); })
-      .then(function(){ return add('photo-paths.js'); })
-      .then(function(){ return add('membership.js'); })
-      .then(function(){ return add('links.js'); })
-      .then(function(){ return add('fan.js'); })
+    /* Load independent engine scripts in parallel (cuts mobile startup from 14
+       sequential round-trips to 3), then app.js, then cloud.js (module). */
+    var engines = [
+      'kinship.js', 'translit.js', 'occasions.js', 'stats.js',
+      'places.js', 'completeness.js', 'duplicates.js', 'timeline.js',
+      'photo-paths.js', 'membership.js', 'links.js', 'fan.js'
+    ];
+    Promise.all(engines.map(function(f){ return add(f); }))
       .then(function(){ return add('app.js'); })
       .then(function(){ return add('cloud.js', 'module'); });
+
+    /* Safety net: if cloud.js fails to load (e.g. offline first visit or CDN stall),
+       never leave the user stuck on an infinite splash spinner. */
+    setTimeout(function(){
+      if(window.__ftCloudReady) return;
+      var sp = document.getElementById('authSplash');
+      var err = document.getElementById('authSplashErr');
+      var acts = document.getElementById('authSplashActions');
+      var retry = document.getElementById('authRetryBtn');
+      var sw = document.getElementById('authSwitchAccountBtn');
+      if(sp) sp.classList.add('has-err');
+      if(err){
+        err.textContent = (window.__ftT ? window.__ftT('authBootTimeout') : 'استغرق الاتصال وقتًا أطول من المعتاد — تحقّق من الإنترنت وأعد المحاولة');
+        err.classList.add('show');
+      }
+      if(acts) acts.style.display = 'flex';
+      if(retry) retry.onclick = function(){ location.reload(); };
+      if(sw) sw.style.display = 'none';
+    }, 15000);
   })();
 
   /* PWA service worker — registered without the cache-buster. It is

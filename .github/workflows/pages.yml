@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   deploy:
+    # workflow_dispatch can target any branch; only ever deploy (and expose the secret) from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -58,10 +58,11 @@
   /* Tree tab shows only what the tree needs: a slim header (family title +
      print/menu/language), no stat pills or moments CTA — those live on Home
      and the Moments tab. */
-  /* A thin gold lip at the very top marks where the app header begins, so it
+  /* A solid gold rule at the very top marks where the app header begins, so it
      reads as the app's own bar even when the PWA title bar above it is the same
-     emerald family. Pairs with the darker theme_color for a clear separation. */
-  #tab-tree .banner{ padding:9px 16px; box-shadow: inset 0 2px 0 var(--gold-soft); }
+     emerald. Verified to separate clearly against both the old (#0F5B4B) and new
+     (#0A4038) title-bar colours, so it works before the manifest even updates. */
+  #tab-tree .banner{ padding:9px 16px; border-top:4px solid var(--gold-soft); }
   /* Keep the top chrome (name banner + view toggle + toolbar) a solid column
      that always paints above the scrolling tree canvas (z-index:2). The toolbar
      was position:sticky, which in the installed PWA window could detach to

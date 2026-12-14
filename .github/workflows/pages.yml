@@ -32,9 +32,12 @@ jobs:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
         run: |
           test -n "$FIREBASE_API_KEY" || { echo "::error::FIREBASE_API_KEY secret is not set"; exit 1; }
+          # A Firebase web key is "AIza" + 35 URL-safe chars; this also rules out
+          # whitespace or sed-special characters (| & \ ") from a bad paste.
+          [[ "$FIREBASE_API_KEY" =~ ^AIza[0-9A-Za-z_-]{35}$ ]] || { echo "::error::FIREBASE_API_KEY is malformed"; exit 1; }
           mkdir _site
-          cp index.html styles.css manifest.json sw.js *.js *.png _site/
-          sed -i "s|__FIREBASE_API_KEY__|${FIREBASE_API_KEY}|" _site/cloud.js
+          cp index.html styles.css manifest.json *.js *.png _site/
+          sed -i "s|__FIREBASE_API_KEY__|${FIREBASE_API_KEY}|g" _site/cloud.js
           if grep -q '__FIREBASE_API_KEY__' _site/cloud.js; then echo "::error::placeholder not replaced"; exit 1; fi
       - uses: actions/upload-pages-artifact@v3
         with:

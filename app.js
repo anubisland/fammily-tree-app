@@ -316,6 +316,7 @@
     authSplashOpening:{ar:'جارِ فتح الشجرة…', en:'Opening your tree…'},
     authRetryBtn:{ar:'إعادة المحاولة', en:'Try again'},
     authSwitchAccount:{ar:'تسجيل الدخول بحساب آخر', en:'Sign in with another account'},
+    authErrMisconfigured:{ar:'إعدادات التطبيق غير صحيحة — تواصل مع مدير التطبيق', en:'App is misconfigured — contact the app admin'},
     authBootTimeout:{ar:'استغرق الاتصال وقتًا أطول من المعتاد — تحقّق من الإنترنت وأعد المحاولة', en:'Connection is taking longer than usual — check your internet and try again'},
     // activity log + action labels
     activityTitle:{ar:'📋 سجل النشاط', en:'📋 Activity log'},

@@ -19,6 +19,15 @@
     appId: "1:706249260228:web:be1afb1a46170ec3d85d91"
   };
 
+  // The committed file holds a placeholder; the deploy workflow swaps in the real key.
+  // Fail loudly here (local preview, or a deploy that skipped injection) instead of
+  // letting every auth call fail later with a generic message.
+  if(firebaseConfig.apiKey.indexOf('__') === 0){
+    var phErr = document.getElementById('authSplashErr');
+    if(phErr){ phErr.textContent = 'Firebase apiKey placeholder was not injected (local preview needs a key — see CLAUDE.md)'; phErr.classList.add('show'); }
+    throw new Error('Firebase apiKey placeholder not injected');
+  }
+
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   // Persistent (IndexedDB) cache so the tree AND its photo docs work offline
@@ -171,6 +180,8 @@
       'auth/weak-password': t('authErrWeakPassword'),
       'auth/network-request-failed': t('authErrNetwork'),
       'auth/too-many-requests': t('authErrTooManyRequests'),
+      'auth/invalid-api-key': t('authErrMisconfigured'),
+      'auth/api-key-not-valid.-please-pass-a-valid-api-key.': t('authErrMisconfigured'),
       // Firestore codes that can surface during create/join
       'permission-denied': t('authErrPermission'),
       'unavailable': t('authErrUnavailable'),

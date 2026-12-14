@@ -3413,5 +3413,62 @@
     stageEl.addEventListener('touchcancel', function(){ pinch = null; }, { passive: true });
   })();
 
+  /* ---- Mouse drag-to-pan + Ctrl/⌘-wheel zoom (desktop, no touchscreen) ----
+     The stage is an overflow:auto container, so panning just moves its scroll
+     position — works at any zoom without coordinate math. A small movement
+     threshold keeps a plain click (open profile) distinct from a drag (pan),
+     and a real drag swallows the trailing click so it never opens a card. */
+  (function(){
+    var stageEl = document.getElementById('stage');
+    if(!stageEl) return;
+    var DRAG_THRESHOLD = 4; // px before a press becomes a pan
+    var down = null;        // {x,y,scrollL,scrollT} while a button is held
+    var dragged = false;    // crossed the threshold this gesture
+
+    stageEl.addEventListener('mousedown', function(e){
+      if(e.button !== 0) return;          // left button only
+      down = { x: e.clientX, y: e.clientY, scrollL: stageEl.scrollLeft, scrollT: stageEl.scrollTop };
+      dragged = false;
+    });
+
+    window.addEventListener('mousemove', function(e){
+      if(!down) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if(!dragged && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)){
+        dragged = true;
+        stageEl.classList.add('panning');
+      }
+      if(dragged){
+        e.preventDefault();
+        stageEl.scrollLeft = down.scrollL - dx;
+        stageEl.scrollTop  = down.scrollT - dy;
+      }
+    });
+
+    window.addEventListener('mouseup', function(){
+      if(!down) return;
+      down = null;
+      stageEl.classList.remove('panning');
+      if(dragged){
+        // Swallow the click that trails this drag so it doesn't open a card.
+        stageEl.addEventListener('click', function swallow(ev){
+          ev.stopPropagation(); ev.preventDefault();
+          stageEl.removeEventListener('click', swallow, true);
+        }, true);
+      }
+    });
+
+    // Ctrl/⌘ + wheel zooms (toward the buttons' step); plain wheel keeps the
+    // native scroll, which is genuinely useful on a tall tree.
+    stageEl.addEventListener('wheel', function(e){
+      if(!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      var step = e.deltaY < 0 ? 0.1 : -0.1;
+      zoom = Math.min(1.6, Math.max(0.4, Math.round((zoom + step) * 10) / 10));
+      applyZoom();
+      requestAnimationFrame(drawLinks);
+    }, { passive: false });
+  })();
+
   load();
 })();

@@ -115,6 +115,13 @@
   .mv-sep{ color:var(--ink-soft); font-size:12px;}
 
   .stage{ position:relative; overflow:auto; height:calc(100vh - 168px); touch-action: pan-x pan-y;}
+  /* Mouse users: show the tree is draggable (grab), and grabbing while panning.
+     Only on a real pointer so touch devices are unaffected. */
+  @media (hover:hover) and (pointer:fine){
+    .stage{ cursor:grab; }
+    .stage.panning{ cursor:grabbing; }
+    .stage.panning .card{ cursor:grabbing; }
+  }
   .canvas{ position:relative; min-width:100%; width:max-content; margin:0 auto; padding:46px 24px 90px; transform-origin: top center;}
   .tree-title{ text-align:center; font-family:var(--f-head); font-size:22px; font-weight:700; color:var(--ink); padding:0 0 20px; }
   .tree-title:empty{ display:none; }

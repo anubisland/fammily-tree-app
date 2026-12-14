@@ -43,11 +43,13 @@
      78px on top of that pushed the compose bar 8px below the fold and forced
      a scroll just to see it on open. */
   #tab-home.active, #tab-settings.active{ padding-bottom:64px; }
-  /* dvh LAST so it wins where supported: in the installed PWA window 100vh can
-     exceed the visible area, making the tab taller than the window so the body
-     scrolls and the name banner creeps up under the title bar. 100dvh matches
-     the real viewport and keeps the top chrome pinned. 100vh is the fallback. */
-  #tab-tree.active{ display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  /* Pin the whole tree tab to the viewport. Any stray vertical scroll of the
+     page (which, depending on data/viewport, could push the family-name banner
+     up out of view in normal view — fan view reset it, which is the "switching
+     to fan scrolls the screen down and the name appears" the owner saw) now has
+     nothing to move: the tab is fixed, so the banner is ALWAYS at the top and
+     only the stage scrolls internally. dvh LAST so it wins where supported. */
+  #tab-tree.active{ display:flex; flex-direction:column; height:100vh; height:100dvh; position:fixed; inset:0; z-index:1; }
   #tab-tree .stage{ flex:1 1 auto; height:auto; min-height:0; padding-bottom:56px; }
   /* Immersive tree: chrome slides away while panning/scrolling the tree. */
   #tab-tree .banner, #tab-tree .toolbar, #tab-tree .meview-bar{ transition: max-height .28s ease, opacity .18s ease, padding .28s ease, margin .28s ease, border-width .28s ease; max-height:420px; }

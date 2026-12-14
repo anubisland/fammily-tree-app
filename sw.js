@@ -11,7 +11,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'family-tree-v44';
+var CACHE = 'family-tree-v45';
 // The shell we want available offline. Same-origin, no cache-buster here.
 var SHELL = [
   './',
@@ -23,6 +23,8 @@ var SHELL = [
   './app.js',
   './cloud.js',
   './manifest.json',
+  './app_header.png',
+  './app_icon_1024.png',
   './icon-192.png',
   './icon-512.png',
   './icon-192-maskable.png',

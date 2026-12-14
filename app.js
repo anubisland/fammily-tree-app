@@ -3316,7 +3316,15 @@
   });
 
   function applyZoom(){
-    document.getElementById('canvas').style.transform = 'scale('+zoom+')';
+    // CSS `zoom` (not transform:scale) so the layout box shrinks WITH the
+    // visual at zoom<1. With transform:scale the unscaled layout box stayed
+    // full-width, leaving huge empty horizontal scroll margins that made
+    // mouse drag-to-pan feel frozen left/right. `zoom` makes the scrollable
+    // area equal the visible tree, so panning tracks content on both axes.
+    // (The print path already relies on `zoom` for the same reason.)
+    var canvas = document.getElementById('canvas');
+    canvas.style.transform = 'none';
+    canvas.style.zoom = zoom;
     document.getElementById('zoomLabel').textContent = Math.round(zoom*100)+'%';
   }
 
@@ -3415,47 +3423,34 @@
 
   /* ---- Mouse drag-to-pan + Ctrl/⌘-wheel zoom (desktop, no touchscreen) ----
      The stage is an overflow:auto container, so panning just moves its scroll
-     position — works at any zoom without coordinate math. A small movement
-     threshold keeps a plain click (open profile) distinct from a drag (pan),
-     and a real drag swallows the trailing click so it never opens a card. */
+     position — works at any zoom without coordinate math. Panning only starts
+     on EMPTY space (not on a card), so pressing a card still opens its profile
+     and only the gaps between cards are a drag handle. Because the drag starts
+     off every card, the browser's trailing click lands on a shared ancestor
+     (never a card), so no profile opens after a pan — no click-swallow needed. */
   (function(){
     var stageEl = document.getElementById('stage');
     if(!stageEl) return;
-    var DRAG_THRESHOLD = 4; // px before a press becomes a pan
-    var down = null;        // {x,y,scrollL,scrollT} while a button is held
-    var dragged = false;    // crossed the threshold this gesture
+    var down = null;        // {x,y,scrollL,scrollT} while a drag is armed
 
     stageEl.addEventListener('mousedown', function(e){
-      if(e.button !== 0) return;          // left button only
+      if(e.button !== 0) return;              // left button only
+      if(e.target.closest('.card')) return;   // card press = open profile, not pan
       down = { x: e.clientX, y: e.clientY, scrollL: stageEl.scrollLeft, scrollT: stageEl.scrollTop };
-      dragged = false;
+      stageEl.classList.add('panning');
     });
 
     window.addEventListener('mousemove', function(e){
       if(!down) return;
-      var dx = e.clientX - down.x, dy = e.clientY - down.y;
-      if(!dragged && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)){
-        dragged = true;
-        stageEl.classList.add('panning');
-      }
-      if(dragged){
-        e.preventDefault();
-        stageEl.scrollLeft = down.scrollL - dx;
-        stageEl.scrollTop  = down.scrollT - dy;
-      }
+      e.preventDefault();
+      stageEl.scrollLeft = down.scrollL - (e.clientX - down.x);
+      stageEl.scrollTop  = down.scrollT - (e.clientY - down.y);
     });
 
     window.addEventListener('mouseup', function(){
       if(!down) return;
       down = null;
       stageEl.classList.remove('panning');
-      if(dragged){
-        // Swallow the click that trails this drag so it doesn't open a card.
-        stageEl.addEventListener('click', function swallow(ev){
-          ev.stopPropagation(); ev.preventDefault();
-          stageEl.removeEventListener('click', swallow, true);
-        }, true);
-      }
     });
 
     // Ctrl/⌘ + wheel zooms (toward the buttons' step); plain wheel keeps the

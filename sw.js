@@ -11,7 +11,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'family-tree-v51';
+var CACHE = 'family-tree-v52';
 // The shell we want available offline. Same-origin, no cache-buster here.
 var SHELL = [
   './',
@@ -61,8 +61,20 @@ self.addEventListener('fetch', function(e){
 
   if(url.origin !== self.location.origin) return;  // let Firebase/fonts hit network directly
 
+  // Navigations (the HTML document) are fetched with the HTTP cache BYPASSED.
+  // Without this, "network-first" still leaks: the browser's own HTTP cache can
+  // hand back a stale index.html on an ordinary refresh, which then pulls old
+  // ?v= assets — so a deploy looked like it "didn't arrive" until a manual
+  // cache clear. cache:'reload' forces a true network fetch of the document, so
+  // every normal refresh now gets the newest app. (Offline still falls back to
+  // the cached shell below.) Other requests keep the cache-buster they already
+  // carry (?t=…/?v=…), so they don't need this.
+  var netReq = (req.mode === 'navigate')
+    ? fetch(url.href, { cache: 'reload', credentials: 'same-origin' })
+    : fetch(req);
+
   e.respondWith(
-    fetch(req).then(function(res){
+    netReq.then(function(res){
       // Refresh the cache with a query-stripped copy for offline use. Only a
       // full 200 is cacheable — cache.put rejects on a 206 partial (res.ok is
       // still true for 206), and a quota-full device rejects too, so swallow

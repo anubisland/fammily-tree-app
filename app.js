@@ -188,6 +188,8 @@
     greetBirthday:{ar:'كل عام و{name} بخير 🎉', en:'Happy birthday, {name} 🎉'},
     greetMemorial:{ar:'اللهم ارحم {name} وأسكنه فسيح جنّاتك 🤲', en:'In loving memory of {name} 🤲'},
     todayEmpty:{ar:'لا مناسبات قريبة — أضف تواريخ الميلاد لتظهر التذكيرات.', en:'No upcoming occasions — add birth dates to see reminders.'},
+    todayNoneToday:{ar:'لا مناسبات اليوم — القادمة في الأسفل.', en:'Nothing today — upcoming ones are at the bottom.'},
+    upcomingTitle:{ar:'🗓️ مناسبات قادمة', en:'🗓️ Upcoming occasions'},
     todayAddDates:{ar:'➕ أضف تواريخ', en:'➕ Add dates'},
     addDatesTitle:{ar:'➕ إضافة تواريخ الميلاد', en:'➕ Add birth dates'},
     addDatesDesc:{ar:'أفراد بلا تاريخ ميلاد — أدخل التاريخ ليُحفظ فورًا وتظهر تذكيراته.', en:'People with no birth date — set one and it saves instantly.'},
@@ -1766,19 +1768,34 @@
     var tz = occTz();
     var today = window.ftTodayInZone ? window.ftTodayInZone(tz) : new Date();
     var occ = (window.ftOccasions ? window.ftOccasions(state.people || {}, today, 30) : []);
+    // Top card is strictly "today" — same-day occasions only. Upcoming ones
+    // move to their own section at the very bottom of the page (so they never
+    // push the family sections below the fold). See upcomingOccasionsHtml().
+    var todayItems = occ.filter(function(o){ return o.daysUntil === 0; });
+    var hasSoon = occ.some(function(o){ return o.daysUntil > 0; });
     var body;
-    if(!occ.length){
+    if(todayItems.length){
+      body = todayItems.map(occasionRowHtml).join('');
+    } else if(hasSoon){
+      body = '<div class="occ-empty">'+t('todayNoneToday')+'</div>';
+    } else {
       body = '<div class="occ-empty">'+t('todayEmpty')+
              '<button class="occ-adddates" data-go="adddates">'+t('todayAddDates')+'</button></div>';
-    } else {
-      var todayItems = occ.filter(function(o){ return o.daysUntil === 0; });
-      var soonItems  = occ.filter(function(o){ return o.daysUntil > 0; });
-      body = '';
-      if(todayItems.length) body += '<div class="occ-sub">'+t('todaySectionToday')+'</div>' + todayItems.map(occasionRowHtml).join('');
-      if(soonItems.length)  body += '<div class="occ-sub">'+t('todaySectionSoon')+'</div>' + soonItems.map(occasionRowHtml).join('');
     }
     var head = t('todayTitle') + (tz ? ' <span class="occ-tz">('+escapeHtml(occTzLabel(tz))+')</span>' : '');
     return '<div class="occ-card"><div class="occ-head">'+head+'</div>'+body+'</div>';
+  }
+
+  // Upcoming occasions (daysUntil > 0) — rendered as the LAST block on Home so
+  // the sections, search and completion meter all sit above this list.
+  function upcomingOccasionsHtml(){
+    var tz = occTz();
+    var today = window.ftTodayInZone ? window.ftTodayInZone(tz) : new Date();
+    var occ = (window.ftOccasions ? window.ftOccasions(state.people || {}, today, 30) : []);
+    var soonItems = occ.filter(function(o){ return o.daysUntil > 0; });
+    if(!soonItems.length) return '';
+    return '<div class="occ-card occ-upcoming"><div class="occ-head">'+t('upcomingTitle')+'</div>'+
+           soonItems.map(occasionRowHtml).join('')+'</div>';
   }
 
   function wireOccasionsCard(host){
@@ -1873,6 +1890,7 @@
           '<div class="bar"><i style="width:'+pct+'%"></i></div>' +
           '<div class="meter-hint"><span class="dot">◆</span><span>'+hint+'</span><span class="meter-cta">'+t('completionOpen')+' ›</span></div>' +
         '</div>' +
+        upcomingOccasionsHtml() +
       '</div>';
 
     host.querySelector('[data-go="tree"]').onclick = function(){ showTab('tree'); };
@@ -3432,24 +3450,39 @@
     var stageEl = document.getElementById('stage');
     if(!stageEl) return;
     var down = null;        // {x,y,scrollL,scrollT} while a drag is armed
+    var curX = 0, curY = 0; // latest pointer position during a drag
+    var rafId = 0;
+
+    // Apply the scroll once per animation frame, not once per mousemove event.
+    // mousemove can fire far faster than the screen refreshes; writing scrollLeft
+    // on every event makes the pan feel choppy, while batching to the frame makes
+    // horizontal drag as smooth as the native wheel scroll.
+    function panFrame(){
+      rafId = 0;
+      if(!down) return;
+      stageEl.scrollLeft = down.scrollL - (curX - down.x);
+      stageEl.scrollTop  = down.scrollT - (curY - down.y);
+    }
 
     stageEl.addEventListener('mousedown', function(e){
       if(e.button !== 0) return;              // left button only
       if(e.target.closest('.card')) return;   // card press = open profile, not pan
       down = { x: e.clientX, y: e.clientY, scrollL: stageEl.scrollLeft, scrollT: stageEl.scrollTop };
+      curX = e.clientX; curY = e.clientY;
       stageEl.classList.add('panning');
     });
 
     window.addEventListener('mousemove', function(e){
       if(!down) return;
       e.preventDefault();
-      stageEl.scrollLeft = down.scrollL - (e.clientX - down.x);
-      stageEl.scrollTop  = down.scrollT - (e.clientY - down.y);
+      curX = e.clientX; curY = e.clientY;
+      if(!rafId) rafId = requestAnimationFrame(panFrame);
     });
 
     window.addEventListener('mouseup', function(){
       if(!down) return;
       down = null;
+      if(rafId){ cancelAnimationFrame(rafId); rafId = 0; }
       stageEl.classList.remove('panning');
     });
 

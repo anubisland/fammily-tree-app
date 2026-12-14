@@ -43,7 +43,11 @@
      78px on top of that pushed the compose bar 8px below the fold and forced
      a scroll just to see it on open. */
   #tab-home.active, #tab-settings.active{ padding-bottom:64px; }
-  #tab-tree.active{ display:flex; flex-direction:column; height:100dvh; height:100vh; }
+  /* dvh LAST so it wins where supported: in the installed PWA window 100vh can
+     exceed the visible area, making the tab taller than the window so the body
+     scrolls and the name banner creeps up under the title bar. 100dvh matches
+     the real viewport and keeps the top chrome pinned. 100vh is the fallback. */
+  #tab-tree.active{ display:flex; flex-direction:column; height:100vh; height:100dvh; }
   #tab-tree .stage{ flex:1 1 auto; height:auto; min-height:0; padding-bottom:56px; }
   /* Immersive tree: chrome slides away while panning/scrolling the tree. */
   #tab-tree .banner, #tab-tree .toolbar, #tab-tree .meview-bar{ transition: max-height .28s ease, opacity .18s ease, padding .28s ease, margin .28s ease, border-width .28s ease; max-height:420px; }
@@ -55,11 +59,14 @@
      print/menu/language), no stat pills or moments CTA — those live on Home
      and the Moments tab. */
   #tab-tree .banner{ padding:9px 16px; }
-  /* The stage scrolls internally, so the tree's toolbar never needs to stick.
-     Left sticky, a stray body overflow in the installed PWA window let it
-     detach to top:0 and cover the banner ("tree overlapping the header" in
-     normal view). Static keeps the whole chrome as one non-overlapping column. */
-  #tab-tree .toolbar{ position:static; }
+  /* Keep the top chrome (name banner + view toggle + toolbar) a solid column
+     that always paints above the scrolling tree canvas (z-index:2). The toolbar
+     was position:sticky, which in the installed PWA window could detach to
+     top:0 over the banner; make it a normal positioned element instead, and
+     give all three a stacking context so nothing from the stage — a scrolled
+     card or a connector line — can ever bleed over the family name. */
+  #tab-tree .banner, #tab-tree #viewToggle, #tab-tree #toolbar{ position:relative; z-index:30; }
+  #tab-tree #toolbar{ top:auto; }
   #tab-tree .stat-row{ display:none; }
   #tab-tree .moments-cta{ display:none; }
   #tab-tree .family-sub{ display:none; }        /* edit hint drops a line — not needed here */

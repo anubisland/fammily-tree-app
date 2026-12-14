@@ -1846,8 +1846,8 @@
 
     host.innerHTML =
       '<div class="masthead">' +
-        '<div class="app-title">'+t('appName')+'</div>' +
-        '<div class="fam-row" id="familySwitcher"'+(window.__ftCloud&&window.__ftCloud.listMemberships?' role="button" tabindex="0"':'')+'><span class="crest">🌳</span><span class="family-name">'+escapeHtml(fam)+'</span>'+(window.__ftCloud&&window.__ftCloud.listMemberships?'<span class="fam-caret">⌄</span>':'')+'</div>' +
+        '<div class="app-header-wrap"><img class="app-header-logo" src="app_header.png?v=18" alt="'+escapeHtml(t('appName'))+'"></div>' +
+        '<div class="fam-row" id="familySwitcher"'+(window.__ftCloud&&window.__ftCloud.listMemberships?' role="button" tabindex="0"':'')+'><span class="crest"><img src="icon-192.png?v=18" alt="" class="crest-icon"></span><span class="family-name">'+escapeHtml(fam)+'</span>'+(window.__ftCloud&&window.__ftCloud.listMemberships?'<span class="fam-caret">⌄</span>':'')+'</div>' +
         '<div class="tadhib"><span class="dia">◆</span><span class="rule"></span><span class="dia">◆</span></div>' +
         '<div class="home-stat-row">' +
           '<div class="home-stat"><b>'+localeDigits(count)+'</b><span>'+t('statMembers')+'</span></div>' +

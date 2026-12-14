@@ -1,0 +1,44 @@
+# Deploys the static site to GitHub Pages, injecting the Firebase Web apiKey
+# from the FIREBASE_API_KEY repo secret so it is not committed to the repo.
+# Public repo + ubuntu runner = no Actions cost. (The key still ships to every
+# browser — restrict it by HTTP referrer in Google Cloud Console.)
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage site and inject apiKey
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: |
+          test -n "$FIREBASE_API_KEY" || { echo "::error::FIREBASE_API_KEY secret is not set"; exit 1; }
+          mkdir _site
+          cp index.html styles.css manifest.json sw.js *.js *.png _site/
+          sed -i "s|__FIREBASE_API_KEY__|${FIREBASE_API_KEY}|" _site/cloud.js
+          if grep -q '__FIREBASE_API_KEY__' _site/cloud.js; then echo "::error::placeholder not replaced"; exit 1; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          retention-days: 1
+      - id: deployment
+        uses: actions/deploy-pages@v4

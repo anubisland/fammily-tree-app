@@ -11,7 +11,7 @@
   import { makePhotoApi } from "./photos.js";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyCU4IJudvRs8PTElMNtbP8WsKhzly5MnNA",
+    apiKey: "__FIREBASE_API_KEY__",   // injected from the FIREBASE_API_KEY secret by .github/workflows/pages.yml
     authDomain: "family-tree-app-d9238.firebaseapp.com",
     projectId: "family-tree-app-d9238",
     storageBucket: "family-tree-app-d9238.firebasestorage.app",

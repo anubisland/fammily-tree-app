@@ -1,5 +1,7 @@
 # CLAUDE.md — شجرة العائلة
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 تطبيق شجرة عائلة **متعدد المستأجرين** موجَّه للعائلات العربية في المهجر. ويب + PWA
 من مصدر واحد. الحالة الكاملة والقرارات في
 [`docs/superpowers/specs/2026-09-10-family-tree-redesign-design.md`](docs/superpowers/specs/2026-09-10-family-tree-redesign-design.md).
@@ -35,21 +37,49 @@
 
 ## النشر و CI
 
-- **GitHub Pages من `main` مباشرة** (`build_type: legacy`) — أي `git push` إلى
-  `main` يُنشَر فوراً. لا workflow، لا تكلفة CI.
+- **GitHub Pages عبر workflow** (`.github/workflows/pages.yml`، `build_type: workflow`) — أي `git push`
+  إلى `main` يُنشَر. الـ workflow يحقن `apiKey` من سر المستودع `FIREBASE_API_KEY` مكان
+  `__FIREBASE_API_KEY__` في `cloud.js` ويرفع نسخة `_site` فقط. المستودع عام وrunner لينكس = لا تكلفة.
+  **التشغيل المحلي** يتطلب استبدال العنصر النائب بالمفتاح في نسخة مؤقتة (لا تلتزم به أبداً)؛ أي ملف جديد
+  يجب نسخه ضمن خطوة `cp` في الـ workflow وإلا لن يُنشَر.
 - **القواعد:** `firebase deploy --only firestore:rules --project family-tree-app-d9238`.
   تُختبر أولاً بـ `npm run test:rules` (محاكي Firestore).
 - المستودع **عام** — دقّق قبل رفع أي شيء.
 
 ## Firebase
 
-مشروع `family-tree-app-d9238`. مفتاح Web في `index.html` عامٌّ بطبيعته (ليس سراً) —
-الحماية الحقيقية في `firestore.rules`، لا في العميل.
+مشروع `family-tree-app-d9238`. مفتاح Web (`apiKey`) لم يعد في المستودع — يُحقن من سر GitHub عند النشر،
+لكنه يصل لكل متصفح بطبيعته، فالحماية الحقيقية في `firestore.rules` وتقييد المفتاح بالـ referrer في GCP.
 
 ## أوامر
 
 - اختبار القواعد: `npm run test:rules`
+- اختبار وحدة منطقية واحدة (لا يوجد سكربت npm لها): `node scripts/kinship.test.cjs` — كل `scripts/*.test.cjs` ملف مستقل يُشغَّل بـ node مباشرة؛ الكل: `for f in scripts/*.test.cjs; do node "$f" || break; done`
 - معاينة محلية: `python -m http.server 5599` (أو إعداد `.claude/launch.json`)
+- لا بناء ولا lint ولا bundler: ملفات JS تُخدَم كما هي.
+
+## البنية المعمارية
+
+**لا أدوات بناء — سكربتات عادية تُحمَّل من `index.html`** (مع `?t=Date.now()` لكسر كاش GitHub Pages)
+بهذا الترتيب: محرّكات نقية بالتوازي → `app.js` → `cloud.js` (ES module). أي ملف محرّك جديد
+يجب إضافته إلى مصفوفة `engines` في `index.html`.
+
+- **المحرّكات النقية** (`kinship`, `stats`, `occasions`, `duplicates`, `completeness`, `timeline`,
+  `translit`, `places`, `links`, `membership`, `fan`, `photo-paths`): بلا DOM ولا Firebase، تتصدّر
+  بنمط `module.exports` + `global.ftXxx` معاً، ولكلٍّ اختبار node في `scripts/`. ضع المنطق هنا لا في
+  `app.js` كي يبقى قابلاً للاختبار. (`app.js` نفسه يكشف بعض الدوال النقية لـ node عبر فرع
+  `typeof document === 'undefined'` في أوله.)
+- **`app.js`** (~3400 سطر، IIFE واحد): الواجهة والحالة (`state`) و`t()` وكل الرسم. لا يتصل بـ Firebase.
+- **`cloud.js`** (ES module، Firebase v10 من CDN): المصادقة والمزامنة والدعوات والروابط بين الشجرات
+  والصور (Storage عبر `photos.js`). **الجسر بين الاثنين نوافذ عامة `window.__ft*`**: `app.js` يكشف
+  (`__ftT`, `__ftGetState`, `__ftApplyRemote`, `__ftSetActiveTree`…) و`cloud.js` يكشف `__ftCloud` — لأن
+  الـ module لا يرى نطاق الـ IIFE. أي تواصل جديد بينهما يمرّ من هنا.
+- **`sw.js`**: network-first عمداً (كاش احتياطي للأوفلاين فقط)؛ لا تجعله cache-first وإلا عاد الكود
+  القديم. ارفع `CACHE` (`family-tree-vNN`) عند تغيير قائمة `SHELL`.
+- **`firestore.rules`** + `scripts/verify-rules.mjs` (محاكي Firestore): الحماية الفعلية. الشجرة تحت
+  `trees/{treeId}` وأعضاؤها تحت `members/{uid}`.
+- **الوثائق:** كل ميزة كبيرة لها `specs/…-design.md` و`plans/…md` في `docs/superpowers/` — اقرأ
+  المواصفة قبل تعديل ميزة متعددة الشجرات أو الروابط أو الصور.
 
 <!-- BEGIN firebase-access pointer -->
 

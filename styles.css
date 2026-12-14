@@ -55,6 +55,11 @@
      print/menu/language), no stat pills or moments CTA — those live on Home
      and the Moments tab. */
   #tab-tree .banner{ padding:9px 16px; }
+  /* The stage scrolls internally, so the tree's toolbar never needs to stick.
+     Left sticky, a stray body overflow in the installed PWA window let it
+     detach to top:0 and cover the banner ("tree overlapping the header" in
+     normal view). Static keeps the whole chrome as one non-overlapping column. */
+  #tab-tree .toolbar{ position:static; }
   #tab-tree .stat-row{ display:none; }
   #tab-tree .moments-cta{ display:none; }
   #tab-tree .family-sub{ display:none; }        /* edit hint drops a line — not needed here */
@@ -842,7 +847,7 @@ html.dark{ --t-stats:rgba(62,154,164,.20); --t-places:rgba(169,107,68,.22); --cl
 }
 .app-header-logo{
   width: 100%;
-  max-width: 340px;
+  max-width: 240px;   /* trimmed from 340px: tasteful, not a page-eating third */
   height: auto;
   display: block;
   border-radius: 16px;

@@ -11,7 +11,7 @@
    ============================================================ */
 'use strict';
 
-var CACHE = 'family-tree-v48';
+var CACHE = 'family-tree-v49';
 // The shell we want available offline. Same-origin, no cache-buster here.
 var SHELL = [
   './',

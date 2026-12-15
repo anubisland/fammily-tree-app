@@ -71,7 +71,14 @@
      top:0 over the banner; make it a normal positioned element instead, and
      give all three a stacking context so nothing from the stage — a scrolled
      card or a connector line — can ever bleed over the family name. */
-  #tab-tree .banner, #tab-tree #viewToggle, #tab-tree #toolbar{ position:relative; z-index:30; }
+  /* flex-shrink:0 is the real fix for "the tree covers the name": the tab is a
+     fixed-height flex column, and with the default shrink the name banner got
+     squeezed (to ~38px, clipping the family name) whenever the column was
+     crowded — which happens in NORMAL view because the toolbar adds a row, but
+     not in fan view where it's hidden. That is exactly the owner's "the green
+     bar is shorter in عادية than in مروحية". Pinning the top chrome's height
+     keeps the name fully visible in both views; only the stage flexes/scrolls. */
+  #tab-tree .banner, #tab-tree #viewToggle, #tab-tree #toolbar{ position:relative; z-index:30; flex-shrink:0; }
   #tab-tree #toolbar{ top:auto; }
   #tab-tree .stat-row{ display:none; }
   #tab-tree .moments-cta{ display:none; }

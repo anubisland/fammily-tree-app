@@ -252,6 +252,7 @@
     inviteLinkPlaceholder:{ar:'الصق رابط الدعوة هنا', en:'Paste the invite link here'},
     creatingFamily:{ar:'جارِ إنشاء العائلة…', en:'Creating family…'},
     joiningFamily:{ar:'جارِ الانضمام…', en:'Joining…'},
+    reloadingTree:{ar:'جارِ تحديث الشجرة…', en:'Refreshing the tree…'},
     menuInvite:{ar:'➕ دعوة فرد للعائلة', en:'➕ Invite a family member'},
     inviteCopied:{ar:'تم نسخ رابط الدعوة', en:'Invite link copied'},
     // ── Family link protocol (project 2) ──────────────────────────────────
@@ -390,6 +391,7 @@
     joinCodePh:{ar:'الصق رابط الدعوة هنا', en:'Paste the invite link here'},
     inviteShareHint:{ar:'لدعوة أحد أفراد العائلة، أنشئ رابط دعوة وأرسله له', en:'To add a family member, generate an invite link and send it to them'},
     errNoMembership:{ar:'حسابك ليس عضوًا في هذه العائلة. اطلب رابط دعوة من مالك الشجرة.', en:'Your account is not a member of this family. Ask the tree owner for an invite link.'},
+    errSwitchConnection:{ar:'تعذّر الوصول لهذه العائلة — تحقّق من اتصال الإنترنت وحاول مرة أخرى.', en:'Couldn’t reach this family — check your connection and try again.'},
     themeDark:{ar:'الوضع الداكن', en:'Dark mode'},
     themeLight:{ar:'الوضع الفاتح', en:'Light mode'},
     navHome:{ar:'الرئيسية', en:'Home'},
@@ -2067,7 +2069,18 @@
       '<button class="primary-btn" id="fam_join" style="margin-top:10px; background:var(--teal);">🔗 '+t('joinFamilyBtn')+'</button>');
     var sheet = document.getElementById('sheet');
     sheet.querySelectorAll('.fam-item').forEach(function(b){
-      b.onclick = function(){ var tid = b.getAttribute('data-tree'); if(tid !== active){ closeSheet(); window.__ftCloud.switchFamily(tid); } };
+      b.onclick = function(){
+        var tid = b.getAttribute('data-tree');
+        closeSheet();
+        if(tid !== active){ window.__ftCloud.switchFamily(tid); return; }
+        // Tapping the family you are already on used to do nothing, which looked
+        // broken when a transient hiccup left it empty. Re-pull it from the cloud
+        // — but only report success if a reload actually happened.
+        if(window.__ftCloud.reloadActiveTree && window.__ftCloud.reloadActiveTree()){
+          if(window.__ftShowTab) window.__ftShowTab('tree');
+          toast(t('reloadingTree'));
+        }
+      };
     });
     document.getElementById('fam_create').onclick = showCreateFamily;
     document.getElementById('fam_join').onclick = showJoinFamily;

@@ -516,7 +516,16 @@
     // silent unhandled rejection, and stay on the current tree.
     var memberSnap;
     try{ memberSnap = await getDoc(doc(db, 'trees', treeId, 'members', currentUid)); }
-    catch(e){ console.error('switchFamily member read failed', e && e.code, e); alert(t('errNoMembership')); return; }
+    catch(e){
+      console.error('switchFamily member read failed', e && e.code, e);
+      // Only 'permission-denied' means the user is genuinely not a member any
+      // more; everything else ('unavailable', 'deadline-exceeded', offline, a
+      // blocked request) is a transient connection problem. Telling an owner
+      // "you are not a member of this family" over a dropped request is wrong
+      // and alarming — surface a retryable connection error instead, and stay.
+      alert(t((e && e.code === 'permission-denied') ? 'errNoMembership' : 'errSwitchConnection'));
+      return;
+    }
     if(!memberSnap.exists()){ alert(t('errNoMembership')); return; }
     if(unsubTree){ unsubTree(); unsubTree = null; }
     remoteLoaded = false;
@@ -528,6 +537,15 @@
     subscribeTree(treeId);
     await setActiveTree(treeId);
     if(window.__ftShowTab) window.__ftShowTab('home');
+  }
+
+  // Re-pull the active family from the cloud. Used when the owner taps the
+  // family they are already on (e.g. after a transient hiccup left the tree
+  // looking empty): re-subscribing forces a fresh snapshot without a switch.
+  function reloadActiveTree(){
+    if(!currentTreeId) return false;
+    subscribeTree(currentTreeId);
+    return true;
   }
 
   function subscribeTree(treeId){
@@ -1298,6 +1316,7 @@
     createFamily: createFamily,
     joinFamily: joinFamily,
     switchFamily: switchFamily,
+    reloadActiveTree: reloadActiveTree,
     requestLink: requestLink,
     readLinkRequest: readLinkRequest,
     approveLink: approveLink,
